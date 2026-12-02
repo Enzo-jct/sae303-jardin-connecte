@@ -19,7 +19,8 @@ let visible = null;
 let cameraLancee = false;
 let attenteAide;
 let panneauOuvert = false;
-const memoire = {};
+let especes = {};
+const fiches = {};
 const ancres = {};
 
 const scenePrete = new Promise((ok) => {
@@ -36,10 +37,10 @@ function montrerStatut(titre, aide) {
 async function demarrerAR() {
   let pack;
   try {
-    pack = await lireApi('/ar/packs/' + PACK);
+    [pack, especes] = await Promise.all([lireApi('/ar/packs/' + PACK), lireEspeces()]);
   } catch (erreur) {
-    montrerStatut('Chargement des trackers…', "L'API du jardin est saturée. Nouvel essai dans 10 secondes.");
-    setTimeout(demarrerAR, 10 * 1000);
+    montrerStatut('Chargement des trackers…', "L'API du jardin est saturée. Nouvel essai dans 5 secondes.");
+    setTimeout(demarrerAR, 5 * 1000);
     return;
   }
   await scenePrete;
@@ -47,13 +48,21 @@ async function demarrerAR() {
   for (const cible of pack.targets) {
     scene.append(creerAncre(cible));
   }
-  const notre = pack.targets.find((cible) => cible.tracker.slug === MON_TRACKER);
-  if (notre) consigne = 'Visez le tracker ' + codeTracker(notre.tracker.name);
+  consigne = 'Visez un des ' + pack.targets.length + ' trackers du jardin';
 
   const systeme = scene.systems['mindar-image-system'];
   systeme.imageTargetSrc = pack.mind.file_url;
   systeme.start();
   montrerStatut('Ouverture de la caméra…', 'Le chargement des trackers peut prendre quelques secondes.');
+}
+
+async function lireEspeces() {
+  try {
+    const liste = await lireApi('/species');
+    return Object.fromEntries(liste.map((espece) => [espece.slug, espece]));
+  } catch (erreur) {
+    return {};
+  }
 }
 
 function creerAncre(cible) {
@@ -82,11 +91,12 @@ async function trackerTrouve(cible) {
   statut.hidden = true;
   viseur.hidden = true;
   const ancre = ancres[cible.tracker.slug];
-  faireApparaitre(ancre, cible.plants);
-  if (memoire[cible.tracker.slug]) mettreAJourDecor(ancre, memoire[cible.tracker.slug].plants);
+  faireApparaitre(ancre, cible.plants, especes);
+  const connus = plantsConnus(cible);
+  if (connus) mettreAJourDecor(ancre, connus);
   else panneau.replaceChildren(creerTetePanneau(cible, null));
   panneau.hidden = false;
-  await remplirPanneau(cible, false);
+  await remplirPanneau(cible);
 }
 
 function trackerPerdu(cible) {
@@ -96,17 +106,34 @@ function trackerPerdu(cible) {
   attendreTracker();
 }
 
-async function lirePlantsDe(cible, forcer) {
-  const deja = memoire[cible.tracker.slug];
-  if (deja && !forcer && Date.now() - deja.quand < 60 * 1000) return deja.plants;
-  const plants = await lirePlants(cible.plants);
-  memoire[cible.tracker.slug] = { plants, quand: Date.now() };
-  return plants;
+function cleFiche(plant) {
+  return (plant.species ? plant.species.slug : plant.code) + '|' + (plant.device ? plant.device.device_id : plant.code);
 }
 
-async function remplirPanneau(cible, forcer) {
+function plantsConnus(cible) {
+  if (!cible.plants.every((plant) => fiches[cleFiche(plant)])) return null;
+  return cible.plants.map((plant) => {
+    const fiche = fiches[cleFiche(plant)];
+    return { ...plant, latest: fiche.latest, soil_status: fiche.soil_status };
+  });
+}
+
+async function lireFiches(cible) {
+  const aLire = {};
+  for (const plant of cible.plants) {
+    const fiche = fiches[cleFiche(plant)];
+    if (!fiche || Date.now() - fiche.quand > 50 * 1000) aLire[cleFiche(plant)] = plant.code;
+  }
+  await Promise.all(Object.entries(aLire).map(async ([cle, code]) => {
+    const fiche = await lireApi('/plants/' + code);
+    fiches[cle] = { latest: fiche.latest, soil_status: fiche.soil_status, quand: Date.now() };
+  }));
+  return plantsConnus(cible);
+}
+
+async function remplirPanneau(cible) {
   try {
-    const plants = await lirePlantsDe(cible, forcer);
+    const plants = await lireFiches(cible);
     mettreAJourDecor(ancres[cible.tracker.slug], plants);
     if (visible !== cible) return;
     const liste = creer('div', 'panneau__plantes');
@@ -116,20 +143,20 @@ async function remplirPanneau(cible, forcer) {
     panneau.dataset.ouvert = panneauOuvert;
   } catch (erreur) {
     if (visible !== cible) return;
-    const message = creer('p', 'alerte', "Mesures indisponibles : l'API du jardin est saturée. Nouvel essai dans 15 secondes.");
+    const message = creer('p', 'alerte', "Mesures indisponibles : l'API du jardin est saturée. Nouvel essai dans 5 secondes.");
     panneau.querySelector('.alerte')?.remove();
-    if (memoire[cible.tracker.slug]) panneau.prepend(message);
+    if (plantsConnus(cible)) panneau.prepend(message);
     else panneau.replaceChildren(creerTetePanneau(cible, null), message);
     setTimeout(() => {
-      if (visible === cible) remplirPanneau(cible, true);
-    }, 15 * 1000);
+      if (visible === cible) remplirPanneau(cible);
+    }, 5 * 1000);
   }
 }
 
 function creerTetePanneau(cible, plants) {
   const notre = cible.tracker.slug === MON_TRACKER;
   const titre = creer('div', 'panneau__titre');
-  titre.append(creer('h2', null, nomZone(cible.tracker.name)), creer('span', 'panneau__groupe', notre ? 'Notre tracker' : cible.tracker.group));
+  titre.append(creer('h2', null, nomZone(cible.tracker.name)), creer('span', 'panneau__groupe', notre ? 'Notre tracker' : 'Autre groupe'));
 
   let detail = 'Lecture des mesures…';
   if (plants) {
@@ -168,7 +195,9 @@ function creerCarteAR(plant) {
   }
 
   const carte = creer('article', 'carte-ar');
-  carte.append(tete, mesures);
+  carte.append(tete);
+  if (plant.species) carte.append(creer('p', 'carte-ar__espece', plant.species.common_name));
+  carte.append(mesures);
   return carte;
 }
 
@@ -199,7 +228,7 @@ scene.addEventListener('arError', () => {
 document.querySelector('#reessayer').addEventListener('click', () => location.reload());
 
 setInterval(() => {
-  if (visible) remplirPanneau(visible, true);
+  if (visible) remplirPanneau(visible);
 }, 60 * 1000);
 
 window.addEventListener('pagehide', arreterCamera);
