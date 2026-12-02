@@ -11,8 +11,8 @@ const MESURES_AR = [
   ['soil_temperature', 'Température'],
   ['soil_EC', 'Conductivité'],
 ];
-const AIDE = 'Cadrez le tracker en entier dans le viseur.';
-const AIDE_INSISTANTE = 'Toujours rien ? Approchez-vous, évitez les reflets et le contre-jour, et gardez le téléphone immobile.';
+const AIDE = 'Approchez-vous à 40 ou 50 cm et cadrez le tracker en entier.';
+const AIDE_INSISTANTE = 'Toujours rien ? Évitez les reflets et le contre-jour, et gardez le téléphone immobile quelques secondes.';
 
 let consigne = 'Visez un tracker du jardin';
 let visible = null;
@@ -36,7 +36,8 @@ async function demarrerAR() {
   try {
     pack = await lireApi('/ar/packs/' + PACK);
   } catch (erreur) {
-    montrerStatut('Impossible de charger les trackers', "L'API du jardin ne répond pas. Réessayez dans une minute.");
+    montrerStatut('Chargement des trackers…', "L'API du jardin est saturée. Nouvel essai dans 10 secondes.");
+    setTimeout(demarrerAR, 10 * 1000);
     return;
   }
   await scenePrete;
@@ -50,7 +51,7 @@ async function demarrerAR() {
   const systeme = scene.systems['mindar-image-system'];
   systeme.imageTargetSrc = pack.mind.file_url;
   systeme.start();
-  montrerStatut('Ouverture de la caméra…');
+  montrerStatut('Ouverture de la caméra…', 'Le chargement des trackers peut prendre quelques secondes.');
 }
 
 function creerAncre(cible) {
@@ -125,10 +126,13 @@ async function remplirPanneau(cible, forcer) {
     if (cible.tracker.slug === MON_TRACKER) panneau.append(creerLienTableau());
   } catch (erreur) {
     if (visible !== cible) return;
-    const message = creer('p', 'alerte', "Mesures indisponibles : l'API du jardin ne répond pas. Nouvel essai dans une minute.");
+    const message = creer('p', 'alerte', "Mesures indisponibles : l'API du jardin est saturée. Nouvel essai dans 15 secondes.");
     panneau.querySelector('.alerte')?.remove();
     if (memoire[cible.tracker.slug]) panneau.prepend(message);
     else panneau.replaceChildren(creerTetePanneau(cible, null), message);
+    setTimeout(() => {
+      if (visible === cible) remplirPanneau(cible, true);
+    }, 15 * 1000);
   }
 }
 
