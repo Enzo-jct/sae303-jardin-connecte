@@ -61,6 +61,15 @@ function creerPastille(statut) {
   return pastille;
 }
 
+function zoneIdeale(plant) {
+  const statut = plant.soil_status;
+  return statut && statut.min != null && statut.max != null ? [statut.min, statut.max] : null;
+}
+
+function echelleHumidite(zone) {
+  return zone ? Math.ceil((zone[1] * 1.6) / 10) * 10 : 100;
+}
+
 const PARIS = 'Europe/Paris';
 const formatHeure = new Intl.DateTimeFormat('fr-FR', { hour: 'numeric', minute: '2-digit', hourCycle: 'h23', timeZone: PARIS });
 const formatJour = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', timeZone: PARIS });

@@ -18,7 +18,9 @@ let consigne = 'Visez un tracker du jardin';
 let visible = null;
 let cameraLancee = false;
 let attenteAide;
+let panneauOuvert = false;
 const memoire = {};
+const ancres = {};
 
 const scenePrete = new Promise((ok) => {
   if (scene.hasLoaded) ok();
@@ -59,29 +61,12 @@ function creerAncre(cible) {
 
   const ancre = document.createElement('a-entity');
   ancre.setAttribute('mindar-image-target', 'targetIndex: ' + cible.target_index);
+  creerPlaque(ancre, notre ? cible.tracker.name : cible.tracker.group, notre ? '#2d6a3e' : '#0e1a12');
 
-  const bandeau = document.createElement('a-plane');
-  bandeau.setAttribute('width', 1);
-  bandeau.setAttribute('height', 0.25);
-  bandeau.setAttribute('position', '0 0.65 0');
-  bandeau.setAttribute('color', notre ? '#2d6a3e' : '#0e1a12');
-  bandeau.setAttribute('opacity', 0.88);
-
-  const texte = document.createElement('a-text');
-  texte.setAttribute('value', sansAccents(notre ? cible.tracker.name : cible.tracker.group));
-  texte.setAttribute('align', 'center');
-  texte.setAttribute('width', 0.95);
-  texte.setAttribute('wrap-count', 30);
-  texte.setAttribute('position', '0 0.65 0.01');
-
-  ancre.append(bandeau, texte);
+  ancres[cible.tracker.slug] = ancre;
   ancre.addEventListener('targetFound', () => trackerTrouve(cible));
   ancre.addEventListener('targetLost', () => trackerPerdu(cible));
   return ancre;
-}
-
-function sansAccents(texte) {
-  return texte.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[–—·]/g, '-');
 }
 
 function attendreTracker() {
@@ -96,7 +81,10 @@ async function trackerTrouve(cible) {
   clearTimeout(attenteAide);
   statut.hidden = true;
   viseur.hidden = true;
-  if (!memoire[cible.tracker.slug]) panneau.replaceChildren(creerTetePanneau(cible, null));
+  const ancre = ancres[cible.tracker.slug];
+  faireApparaitre(ancre, cible.plants);
+  if (memoire[cible.tracker.slug]) mettreAJourDecor(ancre, memoire[cible.tracker.slug].plants);
+  else panneau.replaceChildren(creerTetePanneau(cible, null));
   panneau.hidden = false;
   await remplirPanneau(cible, false);
 }
@@ -119,11 +107,13 @@ async function lirePlantsDe(cible, forcer) {
 async function remplirPanneau(cible, forcer) {
   try {
     const plants = await lirePlantsDe(cible, forcer);
+    mettreAJourDecor(ancres[cible.tracker.slug], plants);
     if (visible !== cible) return;
     const liste = creer('div', 'panneau__plantes');
     liste.append(...plants.map(creerCarteAR));
     panneau.replaceChildren(creerTetePanneau(cible, plants), liste);
     if (cible.tracker.slug === MON_TRACKER) panneau.append(creerLienTableau());
+    panneau.dataset.ouvert = panneauOuvert;
   } catch (erreur) {
     if (visible !== cible) return;
     const message = creer('p', 'alerte', "Mesures indisponibles : l'API du jardin est saturée. Nouvel essai dans 15 secondes.");
@@ -149,7 +139,21 @@ function creerTetePanneau(cible, plants) {
   }
   const tete = creer('div', 'panneau__tete');
   tete.append(titre, creer('p', 'sous-titre', detail));
+  if (plants) tete.append(creerBascule());
   return tete;
+}
+
+function creerBascule() {
+  const bouton = creer('button', 'panneau__bascule', panneauOuvert ? 'Masquer les mesures' : 'Voir les mesures');
+  bouton.type = 'button';
+  bouton.setAttribute('aria-expanded', String(panneauOuvert));
+  bouton.addEventListener('click', () => {
+    panneauOuvert = !panneauOuvert;
+    panneau.dataset.ouvert = panneauOuvert;
+    bouton.textContent = panneauOuvert ? 'Masquer les mesures' : 'Voir les mesures';
+    bouton.setAttribute('aria-expanded', String(panneauOuvert));
+  });
+  return bouton;
 }
 
 function creerCarteAR(plant) {
@@ -169,7 +173,7 @@ function creerCarteAR(plant) {
 }
 
 function creerLienTableau() {
-  const lien = creer('a', 'bouton bouton--secondaire', 'Voir tout le tableau de bord');
+  const lien = creer('a', 'bouton bouton--secondaire panneau__lien', 'Voir tout le tableau de bord');
   lien.href = 'index.html';
   return lien;
 }

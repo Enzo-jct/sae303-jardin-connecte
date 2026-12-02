@@ -25,15 +25,6 @@ function plantChoisi() {
   return etat.plants[etat.choisie];
 }
 
-function zoneIdeale(plant) {
-  const statut = plant.soil_status;
-  return statut && statut.min != null && statut.max != null ? [statut.min, statut.max] : null;
-}
-
-function echelleHumidite(zone) {
-  return zone ? Math.ceil((zone[1] * 1.6) / 10) * 10 : 100;
-}
-
 async function demarrer() {
   try {
     await lireDonnees();

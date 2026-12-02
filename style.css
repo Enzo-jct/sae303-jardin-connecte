@@ -277,6 +277,9 @@ img, svg { display: block; }
 .carte-ar__mesures { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--e16); }
 .carte-ar__mesures dt { font: var(--legende); color: var(--texte-doux); }
 .carte-ar__mesures dd { font: var(--h3); }
+.panneau__bascule { height: 44px; margin-top: var(--e8); border: 0; border-radius: 999px; background: var(--carte); color: var(--primaire); font: var(--bouton); cursor: pointer; }
+.panneau:not([data-ouvert="true"]) .panneau__plantes,
+.panneau:not([data-ouvert="true"]) .panneau__lien { display: none; }
 
 .erreur-camera {
   position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
