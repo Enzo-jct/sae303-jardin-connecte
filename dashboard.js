@@ -31,7 +31,6 @@ async function demarrer() {
     await afficherTout();
     setInterval(actualiser, 60 * 1000);
   } catch (erreur) {
-    $('#chapo').textContent = 'Les mesures ne sont pas disponibles pour le moment.';
     montrerErreur("Impossible de joindre l'API du jardin. Nouvel essai dans une minute.");
     setTimeout(demarrer, 60 * 1000);
   }
@@ -82,7 +81,7 @@ function afficherEntete() {
 
   const sondes = [...new Set(plants.map((p) => p.device && p.device.name).filter(Boolean))];
   const suivi = sondes.length === 1 ? 'la ' + sondes[0].toLowerCase() : 'leurs sondes';
-  $('#chapo').textContent = `Les ${plants.length} plants du tracker ${code}, suivis en direct par ${suivi}.`;
+  $('#texte-plantes').textContent = `Les ${plants.length} plants du tracker ${code}, suivis en direct par ${suivi}. Choisissez-en un pour afficher ses mesures.`;
 
   const dates = plants.flatMap((p) => (p.latest || []).map((m) => m.t)).filter(Boolean).sort();
   const texte = dates.length ? 'Dernière mesure ' + momentParis(dates[dates.length - 1]) : 'Aucune mesure reçue';
@@ -93,9 +92,7 @@ function afficherEntete() {
 }
 
 function afficherPlantes() {
-  const cartes = etat.plants.map(creerCartePlante);
-  cartes.push(creerCarteTracker());
-  $('#plantes').replaceChildren(...cartes);
+  $('#plantes').replaceChildren(...etat.plants.map(creerCartePlante));
 }
 
 function creerCartePlante(plant, index) {
@@ -113,29 +110,11 @@ function creerCartePlante(plant, index) {
   return bouton;
 }
 
-function creerCarteTracker() {
-  const lien = creer('a', 'carte-tracker');
-  lien.href = 'ar.html';
-  const image = etat.tracker.active_version && etat.tracker.active_version.image;
-  if (image) {
-    const img = creer('img');
-    img.src = image.file_url;
-    img.alt = image.alt_text || '';
-    img.width = 80;
-    img.height = 80;
-    lien.append(img);
-  }
-  const textes = creer('span', 'carte-tracker__textes');
-  textes.append(creer('span', 'titre-plante', 'Notre tracker'), creer('span', 'carte-tracker__consigne', 'Visez-le pour ouvrir le mode AR'));
-  lien.append(textes);
-  return lien;
-}
-
 async function choisirPlante(index) {
   etat.choisie = index;
   afficherPlantes();
   $('#plantes').children[index].focus({ preventScroll: true });
-  if (window.matchMedia('(max-width: 767px)').matches) $('#en-ce-moment').scrollIntoView({ behavior: 'smooth' });
+  $('#en-ce-moment').scrollIntoView({ behavior: 'smooth' });
   try {
     await afficherPlante();
   } catch (erreur) {
