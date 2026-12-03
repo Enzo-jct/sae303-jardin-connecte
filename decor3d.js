@@ -1,10 +1,4 @@
 const COULEURS_ETAT = { ok: '#2e8b47', dry: '#c9711e', wet: '#2f74c9', unknown: '#7c877f' };
-const PARTICULES = {
-  ok: { couleur: '#e3f2d9', montee: 0.35 },
-  dry: { couleur: '#e0913f', montee: -0.25 },
-  wet: { couleur: '#5b9be0', montee: -0.45 },
-  unknown: { couleur: '#c5ccc7', montee: 0.2 },
-};
 const RAYON_JAUGE = 0.76;
 const TEINTES = [
   ['rouge écarlate', '#d9302b'],
@@ -79,7 +73,6 @@ function construireDecor(ancre, plants, especes) {
   const decor = entite(ancre, { class: 'decor' });
   creerJauge(decor);
   plants.forEach((plant, k) => creerPlante(decor, plant, k, plants.length, especes));
-  for (let i = 0; i < 14; i++) creerParticule(decor);
   return decor;
 }
 
@@ -112,15 +105,12 @@ function creerPlante(decor, plant, k, nombre, especes) {
   const espece = especes[plant.species && plant.species.slug];
   const { x, y, penche } = placePlante(k, nombre);
   const echelle = nombre <= 3 ? 1 : nombre <= 5 ? 0.82 : 0.7;
-  const pied = entite(decor, {
+  const plante = entite(decor, {
     class: 'plante',
     'data-code': plant.code,
     position: `${x.toFixed(3)} ${y.toFixed(3)} 0.08`,
     rotation: `0 0 ${penche.toFixed(1)}`,
     scale: `${echelle} ${echelle} ${echelle}`,
-  });
-  const plante = entite(pied, {
-    animation__balance: `property: rotation; from: 0 0 -3; to: 0 0 3; dir: alternate; loop: true; dur: ${2200 + k * 400}; easing: easeInOutSine`,
   });
 
   const couleurs = couleursFleur(espece);
@@ -220,19 +210,6 @@ function creerEtiquette(plante, nom, hauteur, retard) {
   entite(etiquette, { value: texte, align: 'center', width: 1.2, 'wrap-count': 28, color: '#ffffff', position: '0 0 0.005' }, 'a-text');
 }
 
-function creerParticule(decor) {
-  const depart = [(Math.random() - 0.5) * 1.4, 0.75 + Math.random() * 0.65, 0.05 + Math.random() * 0.25].map((v) => v.toFixed(3)).join(' ');
-  entite(decor, {
-    class: 'particule',
-    position: depart,
-    geometry: 'primitive: sphere; radius: 0.022; segmentsWidth: 6; segmentsHeight: 4',
-    material: 'shader: flat; transparent: true; opacity: 0',
-    'data-depart': depart,
-    'data-duree': 2600 + Math.round(Math.random() * 1800),
-    'data-retard': Math.round(Math.random() * 2500),
-  });
-}
-
 function faireApparaitre(ancre, plants, especes) {
   const decor = ancre.querySelector('.decor') || construireDecor(ancre, plants, especes);
   for (const element of decor.querySelectorAll('[data-pousse]')) {
@@ -286,19 +263,6 @@ function mettreAJourJauge(decor, valeur, plants, cle) {
   }
 }
 
-function mettreAJourParticules(decor, cle) {
-  const style = PARTICULES[cle];
-  for (const particule of decor.querySelectorAll('.particule')) {
-    if (particule.dataset.style === cle) continue;
-    particule.dataset.style = cle;
-    const [x, y, z] = particule.dataset.depart.split(' ').map(Number);
-    const rythme = `dur: ${particule.dataset.duree}; delay: ${particule.dataset.retard}; loop: true`;
-    particule.setAttribute('material', 'color', style.couleur);
-    animer(particule, 'animation__monte', `property: position; from: ${x} ${y} ${z}; to: ${x} ${(y + style.montee).toFixed(3)} ${z}; easing: linear; ${rythme}`);
-    animer(particule, 'animation__fondu', `property: material.opacity; from: 0.9; to: 0; easing: easeInQuad; ${rythme}`);
-  }
-}
-
 function mettreAJourDecor(ancre, plants) {
   const humidite = humiditeDeZone(plants);
   const cle = etatZone(plants);
@@ -309,7 +273,6 @@ function mettreAJourDecor(ancre, plants) {
   const decor = ancre.querySelector('.decor');
   if (!decor) return;
   mettreAJourJauge(decor, humidite.valeur, plants, cle);
-  mettreAJourParticules(decor, cle);
   for (const plant of plants) {
     const halo = decor.querySelector(`.plante[data-code="${plant.code}"] .halo`);
     if (halo) halo.setAttribute('material', 'color', COULEURS_ETAT[cleEtat(plant.soil_status)]);

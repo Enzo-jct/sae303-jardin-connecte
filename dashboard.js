@@ -65,6 +65,7 @@ async function afficherTout() {
 async function afficherPlante() {
   const plant = plantChoisi();
   $('#titre-moment').textContent = plant.name + ' en ce moment';
+  afficherEtatSonde(plant);
   afficherHumidite(plant);
   await Promise.all([afficherMesures(plant), chargerHistorique(), afficherEspece(plant)]);
 }
@@ -108,6 +109,17 @@ async function choisirPlante(index) {
   } catch (erreur) {
     montrerErreur('Les mesures de cette plante ne sont pas arrivées. Nouvel essai dans une minute.');
   }
+}
+
+function afficherEtatSonde(plant) {
+  const derniere = derniereMesure([plant]);
+  const sonde = plant.device ? 'La ' + plant.device.name.toLowerCase() : '';
+  let texte = '';
+  if (!plant.device) texte = `Aucune sonde n'est reliée à ${plant.name} pour le moment.`;
+  else if (!derniere) texte = `${sonde} n'a encore rien envoyé pour ${plant.name}.`;
+  else if (sondeMuette(derniere)) texte = `${sonde} ne répond plus : sa dernière mesure a été reçue ${momentParis(derniere)}. Les valeurs affichées datent de ce moment-là.`;
+  $('#alerte-sonde').textContent = texte;
+  $('#alerte-sonde').hidden = !texte;
 }
 
 function afficherHumidite(plant) {

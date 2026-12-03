@@ -160,9 +160,11 @@ function creerTetePanneau(cible, plants) {
 
   let detail = 'Lecture des mesures…';
   if (plants) {
-    const dates = plants.flatMap((p) => (p.latest || []).map((m) => m.t)).filter(Boolean).sort();
+    const derniere = derniereMesure(plants);
     const nombre = plants.length + (plants.length > 1 ? ' plants suivis' : ' plant suivi');
-    detail = dates.length ? nombre + ', dernière mesure ' + momentParis(dates[dates.length - 1]) : nombre + ', aucune mesure reçue';
+    if (!derniere) detail = nombre + ', aucune mesure reçue';
+    else if (sondeMuette(derniere)) detail = nombre + ', la sonde ne répond plus depuis la mesure reçue ' + momentParis(derniere);
+    else detail = nombre + ', dernière mesure ' + momentParis(derniere);
   }
   const tete = creer('div', 'panneau__tete');
   tete.append(titre, creer('p', 'sous-titre', detail));

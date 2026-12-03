@@ -90,6 +90,17 @@ function momentParis(date) {
   return jourParis(date) === jourParis(Date.now()) ? heure : 'le ' + jourParis(date) + ' ' + heure;
 }
 
+const SILENCE_SONDE = 30 * 60 * 1000;
+
+function derniereMesure(plants) {
+  const dates = plants.flatMap((p) => (p.latest || []).map((m) => m.t)).filter(Boolean).sort();
+  return dates.length ? dates[dates.length - 1] : null;
+}
+
+function sondeMuette(date) {
+  return Date.now() - new Date(date).getTime() > SILENCE_SONDE;
+}
+
 function nomZone(nom) {
   const [code, zone] = nom.split(' · ');
   return zone ? code + ', ' + zone.charAt(0).toLowerCase() + zone.slice(1) : nom;
