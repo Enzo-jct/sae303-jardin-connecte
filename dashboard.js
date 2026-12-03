@@ -11,6 +11,7 @@ const formatNumeroJour = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', time
 const formatHeureSeule = new Intl.DateTimeFormat('fr-FR', { hour: 'numeric', hourCycle: 'h23', timeZone: PARIS });
 const formatMois = new Intl.DateTimeFormat('fr-FR', { month: 'numeric', timeZone: PARIS });
 
+// tout ce que la page a en mémoire entre deux rafraîchissements
 const etat = { tracker: null, plants: [], choisie: 0, especes: {}, series: {}, periode: '7j', historique: null };
 
 function $(selecteur) {
@@ -29,6 +30,7 @@ async function demarrer() {
   try {
     await lireDonnees();
     await afficherTout();
+    // on relit l'API toutes les minutes, sans recharger la page
     setInterval(actualiser, 60 * 1000);
   } catch (erreur) {
     montrerErreur("Impossible de joindre l'API du jardin. Nouvel essai dans une minute.");
@@ -47,6 +49,7 @@ async function actualiser() {
     await afficherTout();
     $('#alerte').hidden = true;
   } catch (erreur) {
+    // on garde les anciennes valeurs à l'écran plutôt qu'une page vide
     montrerErreur('Les dernières mesures ne sont pas arrivées. Les valeurs affichées sont celles de la dernière lecture réussie.');
   }
 }
@@ -155,6 +158,7 @@ function creerPointLegende(couleur, texte) {
 async function lireSerie(plant, capteur, periode) {
   if (!plant.device) return { label: '', unit: '', points: [] };
   const chemin = `/devices/${plant.device.device_id}/measurements?metric=${capteur}&from=${periode.depuis}&interval=${periode.intervalle}`;
+  // l'API limite à 120 requêtes/min pour tout l'IUT, donc on garde les séries 50 s
   const deja = etat.series[chemin];
   if (deja && Date.now() - deja.quand < 50 * 1000) return deja.serie;
   const reponse = await lireApi(chemin);
@@ -195,6 +199,7 @@ async function chargerHistorique() {
       lireSerie(plant, 'soil_moisture', PERIODES[choix]),
       lireSerie(plant, 'soil_temperature', PERIODES[choix]),
     ]);
+    // si on a changé de plante ou de période entre temps, la réponse sert plus à rien
     if (choix !== etat.periode || plant !== plantChoisi()) return;
     etat.historique = { plant, periode: PERIODES[choix], humidite, temperature };
     dessinerHistorique();
@@ -245,6 +250,7 @@ function heureNombre(date) {
   return Number(formatHeureSeule.formatToParts(new Date(date)).find((p) => p.type === 'hour').value);
 }
 
+// on saute des étiquettes quand les cases sont trop étroites pour tout écrire
 function etiquettes(periode, points, largeurCase) {
   const liste = [];
   if (periode === PERIODES['24h']) {
@@ -310,6 +316,7 @@ async function afficherEspece(plant) {
 
 function afficherFloraison(floraison) {
   const maintenant = Number(formatMois.format(new Date()));
+  // la floraison peut passer d'une année à l'autre (ex. novembre à février)
   const enFleur = (mois) => floraison && (floraison.start_month <= floraison.end_month
     ? mois >= floraison.start_month && mois <= floraison.end_month
     : mois >= floraison.start_month || mois <= floraison.end_month);
@@ -333,6 +340,7 @@ $('#periodes').addEventListener('click', (evenement) => {
   if (etat.plants.length) chargerHistorique();
 });
 
+// les graphes dépendent de la largeur, on les redessine quand la fenêtre bouge
 let attenteRedimension;
 window.addEventListener('resize', () => {
   clearTimeout(attenteRedimension);

@@ -20,6 +20,7 @@ let cameraLancee = false;
 let attenteAide;
 let panneauOuvert = false;
 let especes = {};
+// mesures déjà lues, partagées entre les trackers pour pas redemander les mêmes
 const fiches = {};
 const ancres = {};
 
@@ -39,12 +40,14 @@ async function demarrerAR() {
   try {
     [pack, especes] = await Promise.all([lireApi('/ar/packs/' + PACK), lireEspeces()]);
   } catch (erreur) {
+    // l'API sature souvent en cours, on retente toutes les 5 s
     montrerStatut('Chargement des trackers…', "L'API du jardin est saturée. Nouvel essai dans 5 secondes.");
     setTimeout(demarrerAR, 5 * 1000);
     return;
   }
   await scenePrete;
 
+  // une ancre par tracker du pack, donc ça marche pour les 10 groupes
   for (const cible of pack.targets) {
     scene.append(creerAncre(cible));
   }
@@ -106,6 +109,7 @@ function trackerPerdu(cible) {
   attendreTracker();
 }
 
+// même espèce + même sonde = mêmes mesures, une seule requête suffit
 function cleFiche(plant) {
   return (plant.species ? plant.species.slug : plant.code) + '|' + (plant.device ? plant.device.device_id : plant.code);
 }
@@ -122,6 +126,7 @@ async function lireFiches(cible) {
   const aLire = {};
   for (const plant of cible.plants) {
     const fiche = fiches[cleFiche(plant)];
+    // on relit seulement ce qui manque ou qui a plus de 50 s
     if (!fiche || Date.now() - fiche.quand > 50 * 1000) aLire[cleFiche(plant)] = plant.code;
   }
   await Promise.all(Object.entries(aLire).map(async ([cle, code]) => {
@@ -233,7 +238,9 @@ setInterval(() => {
   if (visible) remplirPanneau(visible);
 }, 60 * 1000);
 
+// on coupe la caméra quand on quitte la page
 window.addEventListener('pagehide', arreterCamera);
+// retour arrière du navigateur : on relance proprement
 window.addEventListener('pageshow', (evenement) => {
   if (evenement.persisted) location.reload();
 });

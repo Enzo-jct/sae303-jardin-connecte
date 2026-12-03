@@ -102,6 +102,7 @@ img, svg { display: block; }
 }
 .tableau .pied { padding-bottom: 80px; }
 
+/* sur ordi (souris), pas de mode AR */
 @media (hover: hover) and (pointer: fine) {
   .bouton--ar { display: none; }
   .tableau .pied { padding-bottom: 0; }

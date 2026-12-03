@@ -1,4 +1,5 @@
 const API = 'https://web-mmi2.iutbeziers.fr/~damien.marill/jardin-api';
+// le seul truc en dur, tout le reste vient de l'API
 const MON_TRACKER = 't02-sud-centre-ouest';
 const PACK = 'jardin';
 
@@ -25,6 +26,7 @@ function mesure(plant, capteur) {
 }
 
 function nombreFr(valeur, decimales = 1) {
+  // tiret si la sonde a rien envoyé, pas de "null" à l'écran
   if (valeur === null || valeur === undefined || Number.isNaN(valeur)) return '—';
   return Number(valeur).toLocaleString('fr-FR', { minimumFractionDigits: decimales, maximumFractionDigits: decimales });
 }
@@ -66,10 +68,12 @@ function zoneIdeale(plant) {
   return statut && statut.min != null && statut.max != null ? [statut.min, statut.max] : null;
 }
 
+// un peu de marge au-dessus de la zone idéale pour que la jauge respire
 function echelleHumidite(zone) {
   return zone ? Math.ceil((zone[1] * 1.6) / 10) * 10 : 100;
 }
 
+// l'API donne l'heure en UTC, on affiche celle de Paris
 const PARIS = 'Europe/Paris';
 const formatHeure = new Intl.DateTimeFormat('fr-FR', { hour: 'numeric', minute: '2-digit', hourCycle: 'h23', timeZone: PARIS });
 const formatJour = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', timeZone: PARIS });
@@ -90,6 +94,7 @@ function momentParis(date) {
   return jourParis(date) === jourParis(Date.now()) ? heure : 'le ' + jourParis(date) + ' ' + heure;
 }
 
+// la sonde envoie chaque minute, au bout de 30 min sans rien on dit qu'elle a lâché
 const SILENCE_SONDE = 30 * 60 * 1000;
 
 function derniereMesure(plants) {

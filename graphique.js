@@ -28,6 +28,7 @@ function trait(svg, chemin, couleur, epaisseur) {
 
 function dessinerJauge(conteneur, valeur, zone, echelle, unite) {
   const svg = creerSvg('svg', { viewBox: '0 0 264 264', 'aria-hidden': 'true' });
+  // jauge de 270°, on part de 135° pour que l'ouverture soit en bas
   const angle = (v) => 135 + Math.max(0, Math.min(1, v / echelle)) * 270;
   if (zone) {
     trait(svg, arc(132, 132, 129, angle(0), angle(zone[0]) - 1), 'var(--sec)', 6);
@@ -44,6 +45,7 @@ function dessinerJauge(conteneur, valeur, zone, echelle, unite) {
 
 function dessinerMiniBarres(conteneur, points, initiale) {
   const valeurs = points.map((p) => p.v).filter((v) => v !== null);
+  // +25 % pour que la plus grande barre colle pas au plafond
   const max = Math.max(0, ...valeurs) * 1.25 || 1;
   const barres = creer('div', 'mini-barres');
   const jours = creer('div', 'mini-jours');
@@ -56,6 +58,7 @@ function dessinerMiniBarres(conteneur, points, initiale) {
   conteneur.replaceChildren(barres, jours);
 }
 
+// des pas ronds (1, 2, 2,5, 5…) pour que l'axe se lise facilement
 function graduations(min, max) {
   if (min === max) { min -= 1; max += 1; }
   const brut = (max - min) / 3;
@@ -139,6 +142,7 @@ function dessinerAnneau(conteneur, parts) {
   let deja = 0;
   for (const p of parts) {
     if (!total || !p.nombre) continue;
+    // chaque part = un bout de cercle, décalé de ce qu'on a déjà dessiné
     const longueur = (p.nombre / total) * tour;
     creerSvg('circle', {
       cx: 60, cy: 60, r: rayon, fill: 'none', stroke: p.couleur, 'stroke-width': 18,

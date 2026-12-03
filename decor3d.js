@@ -1,5 +1,6 @@
 const COULEURS_ETAT = { ok: '#2e8b47', dry: '#c9711e', wet: '#2f74c9', unknown: '#7c877f' };
 const RAYON_JAUGE = 0.76;
+// les noms composés d'abord, sinon "rose vif" serait pris pour "rose"
 const TEINTES = [
   ['rouge écarlate', '#d9302b'],
   ['rouge corail', '#ef6a5a'],
@@ -24,6 +25,7 @@ const TEINTES = [
   ['vert', '#8fbf5a'],
 ];
 
+// la police 3D d'A-Frame connaît pas les accents ni le tiret long
 function sansAccents(texte) {
   return texte.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[–—·]/g, '-');
 }
@@ -53,6 +55,7 @@ function teinte(texte) {
   return trouvee ? trouvee[1] : null;
 }
 
+// on lit les couleurs dans le texte flower_colors de l'espèce
 function couleursFleur(espece) {
   const texte = ((espece && espece.flower_colors) || '').toLowerCase();
   const parties = texte.split(/[;(]/)[0].split(',').filter((partie) => !/centre|barbe|glandes/.test(partie));
@@ -94,6 +97,7 @@ function creerJauge(decor) {
   }
 }
 
+// les plantes se répartissent sur l'arc de la jauge, 150° max
 function placePlante(k, nombre) {
   const ecart = nombre > 1 ? Math.min(150, 34 * (nombre - 1)) : 0;
   const angle = 90 + ecart / 2 - (nombre > 1 ? (k * ecart) / (nombre - 1) : 0);
@@ -117,6 +121,7 @@ function creerPlante(decor, plant, k, nombre, especes) {
   const numero = parseInt(plant.code.split('-')[1], 10) || k;
   const couleur = couleurs.petales[numero % couleurs.petales.length];
   const retard = k * 150;
+  // une seule fonction pour toutes les plantes, seule la forme change
   const sommet = espece && espece.plant_type === 'succulente'
     ? creerSucculente(plante, couleur, retard)
     : creerFleur(plante, couleur, couleurs.coeur, retard, k);
@@ -218,6 +223,7 @@ function faireApparaitre(ancre, plants, especes) {
 }
 
 function humiditeDeZone(plants) {
+  // une valeur par sonde, sinon une zone avec 3 plantes sur la même sonde compterait 3 fois
   const parSonde = {};
   let unite = '%';
   for (const plant of plants) {
@@ -253,6 +259,7 @@ function mettreAJourJauge(decor, valeur, plants, cle) {
   if (angle > 0 && arc.dataset.angle !== String(angle)) animer(arc, 'animation__pousse', arc.dataset.pousse);
   arc.dataset.angle = angle;
 
+  // les bandes de couleur n'ont de sens que si toutes les plantes ont la même zone idéale
   for (const nom of ['dry', 'ok', 'wet']) decor.querySelector('.jauge-' + nom).setAttribute('visible', Boolean(commune));
   if (!commune) return;
   const bornes = { dry: [0, commune[0]], ok: [commune[0], commune[1]], wet: [commune[1], echelle] };
