@@ -54,10 +54,6 @@ async function actualiser() {
 function montrerErreur(texte) {
   $('#alerte').textContent = texte;
   $('#alerte').hidden = false;
-  for (const element of document.querySelectorAll('[data-direct]')) {
-    element.textContent = 'API injoignable';
-    element.dataset.etat = 'erreur';
-  }
 }
 
 async function afficherTout() {
@@ -77,18 +73,10 @@ function afficherEntete() {
   const { tracker, plants } = etat;
   const code = codeTracker(tracker.name);
   document.title = 'Jardin connecté, tracker ' + code;
-  $('#zone').textContent = 'Tracker ' + nomZone(tracker.name);
 
   const sondes = [...new Set(plants.map((p) => p.device && p.device.name).filter(Boolean))];
   const suivi = sondes.length === 1 ? 'la ' + sondes[0].toLowerCase() : 'leurs sondes';
   $('#texte-plantes').textContent = `Les ${plants.length} plants du tracker ${code}, suivis en direct par ${suivi}. Choisissez-en un pour afficher ses mesures.`;
-
-  const dates = plants.flatMap((p) => (p.latest || []).map((m) => m.t)).filter(Boolean).sort();
-  const texte = dates.length ? 'Dernière mesure ' + momentParis(dates[dates.length - 1]) : 'Aucune mesure reçue';
-  for (const element of document.querySelectorAll('[data-direct]')) {
-    element.textContent = texte;
-    element.dataset.etat = 'ok';
-  }
 }
 
 function afficherPlantes() {
